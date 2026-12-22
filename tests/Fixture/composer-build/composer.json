@@ -1,0 +1,28 @@
+{
+    "name": "catalyst/moodle-mod_cms",
+    "version": "20261223.0",
+    "authors": [
+        {
+            "name": "Marcus Boon",
+            "email": "marcus@catalyst-au.net"
+        }
+    ],
+    "type": "moodle-mod",
+    "config": {
+        "prepend-autoloader": false,
+        "platform": {
+            "php": "8.4"
+        }
+    },
+    "extra": {
+        "installer-name": "cms",
+        "copyright": "Catalyst IT",
+        "maturity": "stable"
+    },
+    "require": {
+        "php": ">=8.4",
+        "symfony/yaml": "^3.4",
+        "moodle/lms": ">= 5.3 <= 5.3",
+        "moodle-plugin/mod_example": ">= 20261123.0"
+    }
+}

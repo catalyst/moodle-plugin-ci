@@ -11,6 +11,7 @@ title: Moodle Plugin CI Commands
 * [`codechecker`](#phpcs)
 * [`codefixer`](#phpcbf)
 * [`completion`](#completion)
+* [`composer-build`](#composer-build)
 * [`coveralls-upload`](#coveralls-upload)
 * [`grunt`](#grunt)
 * [`help`](#help)
@@ -479,6 +480,109 @@ The shell type (e.g. "bash"), the value of the "$SHELL" env var will be used if 
 #### `--debug`
 
 Tail the completion debug log
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--help|-h`
+
+Display help for the given command. When no command is given display help for the list command
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--quiet|-q`
+
+Do not output any message
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--verbose|-v|-vv|-vvv`
+
+Increase the verbosity of messages: 1 for normal output, 2 for more verbose output and 3 for debug
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--version|-V`
+
+Display this application version
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--ansi|--no-ansi`
+
+Force (or disable --no-ansi) ANSI output
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: yes
+* Default: `NULL`
+
+#### `--no-interaction|-n`
+
+Do not ask any interactive question
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+`composer-build`
+----------------
+
+Generate version.php from composer.json, and optionally add the production dependencies
+
+### Usage
+
+* `composer-build [--vendor] [--force] [--] <plugin>`
+
+Generates version.php from the metadata in composer.json, and adds the plugin as moodle-plugin/COMPONENT to its provide section, at the plugin version. With --vendor it also resolves the production dependencies afresh, installs them into vendor/, and writes the resulting composer.lock, and a thirdpartylibs.xml that lists the packages. An existing composer.lock, vendor/ and thirdpartylibs.xml are then replaced. The moodle/lms requirement only describes the supported Moodle branches, so with --vendor it is removed from composer.json rather than installed. The plugin directory is modified in place, so run it on a copy of the plugin when building a release. An existing version.php is only replaced when --force is given, unless it is the same as the generated one.
+
+### Arguments
+
+#### `plugin`
+
+Path to the plugin
+
+* Is required: yes
+* Is array: no
+* Default: `NULL`
+
+### Options
+
+#### `--vendor`
+
+Also install the production dependencies, with a composer.lock and thirdpartylibs.xml
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--force`
+
+Replace an existing version.php that differs from the generated one
 
 * Accept value: no
 * Is value required: no
@@ -2483,7 +2587,7 @@ Path to the plugin
 
 #### `--baseline-dir`
 
-Copy of the previous release or version of the plugin; its version.php is the baseline the plugin version must increase from. Omit for a new plugin.
+Copy of the previous plugin; its version.php is the baseline the plugin version must increase from. Omit for a new plugin.
 
 * Accept value: yes
 * Is value required: yes
@@ -2493,7 +2597,7 @@ Copy of the previous release or version of the plugin; its version.php is the ba
 
 #### `--version-policy`
 
-Either "latest" or "frozen"; required with --baseline-dir. This is used when multiple branches or versions of a plugin are maintained. The "latest" policy is used on the latest branch/version and enforces that the date must increase. The "frozen" policy is used on all other branches, and enforces that only minor version bumps occur. This stops the older "frozen" branches from overtaking the "latest" branch's version number which can cause issues when upgrading. 
+Either "latest" or "frozen"; required with --baseline-dir
 
 * Accept value: yes
 * Is value required: yes

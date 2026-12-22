@@ -1,0 +1,92 @@
+---
+layout: page
+title: Composer builds
+---
+
+Some plugins are defined by their `composer.json` alone, with no `version.php` in the repository. The `composer-build` command turns such a plugin into two releases that build on each other:
+
+1. **The Composer release**: the plugin source with a generated `version.php`, and a `composer.json` that declares the plugin as the virtual package `moodle-plugin/COMPONENT`.
+2. **The ZIP release**: the Composer release, plus the production dependencies in `vendor/`, a `composer.lock` and a generated `thirdpartylibs.xml`. This is what the `--vendor` option adds.
+
+The command modifies the plugin directory in place. Run it on a copy of the plugin, e.g. one prepared for the release, not on your working copy.
+
+## The composer.json
+
+The commands read these properties:
+
+| Property | Used for |
+| --- | --- |
+| `type` | Must be `moodle-TYPE` (e.g. `moodle-mod`). Gives the plugin type. |
+| `extra.installer-name` | The plugin name. Together with the type it gives the component (e.g. `mod_cms`). |
+| `version` | The plugin version, in the form `YYYYMMDD.XX[.YY]`. Written to `version.php` as `YYYYMMDDXX[.YY]`, e.g. `20261223.0` is `2026122300`. |
+| `authors` | The `@author` lines of `version.php`. Each needs a `name` and an `email`. |
+| `extra.copyright` | The `@copyright` line of `version.php`. |
+| `extra.maturity` | `alpha`, `beta`, `rc` or `stable`. |
+| `require` | The supported Moodle branches and the plugin dependencies, see below. |
+
+```json
+{
+    "name": "catalyst/moodle-mod_cms",
+    "version": "20261223.0",
+    "type": "moodle-mod",
+    "authors": [{"name": "Marcus Boon", "email": "marcus@catalyst-au.net"}],
+    "extra": {
+        "installer-name": "cms",
+        "copyright": "Catalyst IT",
+        "maturity": "stable"
+    },
+    "require": {
+        "symfony/yaml": "^3.4",
+        "moodle/lms": ">= 5.3 <= 5.3",
+        "moodle-plugin/mod_example": ">= 20261123.0"
+    }
+}
+```
+
+### Supported Moodle branches
+
+The `moodle/lms` requirement must have the form `>= X.Y <= X.Y`. It generates `$plugin->supported`, and `$plugin->requires` from the first release of the lowest branch. The first releases are a list built into the command, so a branch that is not in it (currently 4.1 to 5.0, and 5.3) is rejected.
+
+### Plugin dependencies
+
+Each `moodle-plugin/COMPONENT` requirement becomes an entry of `$plugin->dependencies`. A version constraint is always treated as a minimum version, whatever its operator (`>=`, `^`, ...), because that is all Moodle can express. `*` means any version. Constraints that combine several conditions are rejected.
+
+## composer-build
+
+```bash
+moodle-plugin-ci composer-build plugin
+```
+
+Generates `version.php` from the properties above, and adds `moodle-plugin/COMPONENT` to the `provide` section of `composer.json` at the plugin version, so other plugins can require this plugin by that name.
+
+An existing `version.php` is not replaced unless `--force` is given. The exception is a `version.php` that is the same as the one that would be generated, so the command can be run again over its own output.
+
+### Adding the dependencies
+
+```bash
+moodle-plugin-ci composer-build --vendor plugin
+```
+
+With `--vendor` the command also resolves the production dependencies afresh with `composer update --no-dev`, so a `composer.lock` or `vendor/` that exists is replaced. It then generates `thirdpartylibs.xml`, replacing any existing one. `composer` must be available on the `PATH`.
+
+The `moodle/lms` requirement only describes the supported Moodle branches, so it is removed from `composer.json` instead of being installed. It is still used to generate `version.php`.
+
+The `thirdpartylibs.xml` lists every production package of `composer.lock` where it is really installed. The name is the package description, falling back to the package name, and the license is the package license, or `Unknown`. A metapackage installs no files, so it has no location. Composer itself is listed too. The packages must be installed inside the plugin directory.
+
+## Example
+
+Build both releases from a plugin in `plugin`:
+
+```bash
+cp -r plugin composer-release
+moodle-plugin-ci composer-build composer-release
+# composer-release is now the Composer release.
+
+cp -r composer-release zip-release
+moodle-plugin-ci composer-build --vendor zip-release
+# zip-release is now the content of the ZIP release.
+```
+
+## Limitations
+
+* Requirements on `moodle-plugin/*` packages are not treated specially by `--vendor`: Composer resolves them like any other package.
