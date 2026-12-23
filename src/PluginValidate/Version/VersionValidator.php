@@ -45,11 +45,11 @@ class VersionValidator
     /**
      * Verify a version.php file.
      *
-     * @param string      $path     Path to version.php
-     * @param int|null    $baseline Version from the base branch, or null to skip the increase check
-     * @param string|null $policy   POLICY_LATEST or POLICY_FROZEN, required when $baseline is set
+     * @param string         $path     Path to version.php
+     * @param int|float|null $baseline Version from the base branch, or null to skip the increase check
+     * @param string|null    $policy   POLICY_LATEST or POLICY_FROZEN, required when $baseline is set
      */
-    public function verify(string $path, ?int $baseline = null, ?string $policy = null): VersionResult
+    public function verify(string $path, ?float $baseline = null, ?string $policy = null): VersionResult
     {
         $messages = $this->runChecks($path, $baseline, $policy);
 
@@ -57,9 +57,13 @@ class VersionValidator
     }
 
     /**
+     * @param string         $path
+     * @param int|float|null $baseline
+     * @param string|null    $policy
+     *
      * @return array<array{isError: bool, text: string}> messages in the order they were found
      */
-    private function runChecks(string $path, ?int $baseline, ?string $policy): array
+    private function runChecks(string $path, ?float $baseline, ?string $policy): array
     {
         $messages = [];
         if ($baseline !== null && !in_array($policy, [self::POLICY_LATEST, self::POLICY_FROZEN], true)) {
@@ -96,7 +100,7 @@ class VersionValidator
             : null;
 
         // Grace period of two days for timezones ahead of UTC.
-        if ($version !== null && intdiv($version, 100) > (int) gmdate('Ymd', time() + 2 * 86400)) {
+        if ($version !== null && intdiv($version, 10000) > (int) gmdate('Ymd', time() + 2 * 86400)) {
             $this->addError($messages, '$plugin->version must not have a future date');
         }
 
@@ -164,9 +168,22 @@ class VersionValidator
     private function checkVersionNumber(array &$messages, string $label, Expr $expr): ?int
     {
         if ($expr instanceof Float_) {
-            $this->addError($messages, sprintf('%s must be an integer, not a float such as 2022041900.00', $label));
+            $rawValue = $expr->getAttribute('rawValue');
+            if (is_string($rawValue)) {
+                $rawValue = str_replace('_', '', $rawValue);
+            }
+            if (!is_string($rawValue) || !preg_match('/^(\d{10})\.(\d{1,2})$/D', $rawValue, $parts)) {
+                $this->addError($messages, sprintf('%s must be a version number with at most 2 decimal places', $label));
 
-            return null;
+                return null;
+            }
+
+            $value = (int) $parts[1];
+            if (!$this->checkVersionDate($messages, $label, $value)) {
+                return null;
+            }
+
+            return $value * 100 + (int) str_pad($parts[2], 2, '0', STR_PAD_RIGHT);
         }
 
         $value = $this->checkInteger($messages, $label, $expr);
@@ -174,7 +191,7 @@ class VersionValidator
             return null;
         }
 
-        return $this->checkVersionDate($messages, $label, $value) ? $value : null;
+        return $this->checkVersionDate($messages, $label, $value) ? $value * 100 : null;
     }
 
     /**
@@ -189,7 +206,7 @@ class VersionValidator
 
         $value = $this->checkVersionNumber($messages, $label, $expr);
 
-        return $value === null ? null : (float) $value;
+        return $value === null ? null : $value / 100;
     }
 
     private function checkVersionDate(array &$messages, string $label, int $value): bool
@@ -340,10 +357,18 @@ class VersionValidator
 
     /**
      * Check the proposed version against the baseline from the base branch.
+     *
+     * @param int|float $baseline
      */
-    private function checkBaseline(array &$messages, int $baseline, string $policy, int $version): void
+    private function checkBaseline(array &$messages, float $baseline, string $policy, int $version): void
     {
-        $prefix = sprintf('policy %s: found version %d, baseline %d -', $policy, $version, $baseline);
+        $baseline = (int) round($baseline * 100);
+        $prefix   = sprintf(
+            'policy %s: found version %s, baseline %s -',
+            $policy,
+            $this->formatVersion($version),
+            $this->formatVersion($baseline)
+        );
 
         if ($version <= $baseline) {
             $this->addError($messages, sprintf(
@@ -354,18 +379,18 @@ class VersionValidator
             return;
         }
 
-        $baseDate          = intdiv($baseline, 100);
-        $baseLastTwoDigits = $baseline % 100;
-        $newDate           = intdiv($version, 100);
-        $newLastTwoDigits  = $version % 100;
+        $baseDate          = intdiv($baseline, 10000);
+        $baseLastTwoDigits = $baseline % 10000;
+        $newDate           = intdiv($version, 10000);
+        $newLastTwoDigits  = $version % 10000;
 
         if ($newDate === $baseDate) {
             $this->addSuccess($messages, sprintf(
-                '%s date is unchanged (%d), so the last 2 digits increase from %02d to %02d',
+                '%s date is unchanged (%d), so the last 2 digits increase from %s to %s',
                 $prefix,
                 $baseDate,
-                $baseLastTwoDigits,
-                $newLastTwoDigits
+                $this->formatIncrement($baseLastTwoDigits),
+                $this->formatIncrement($newLastTwoDigits)
             ));
 
             return;
@@ -390,6 +415,22 @@ class VersionValidator
             $baseDate,
             $newDate
         ));
+    }
+
+    private function formatVersion(int $version): string
+    {
+        $whole    = intdiv($version, 100);
+        $fraction = $version % 100;
+
+        return 0 === $fraction ? (string) $whole : sprintf('%d.%02d', $whole, $fraction);
+    }
+
+    private function formatIncrement(int $increment): string
+    {
+        $whole    = intdiv($increment, 100);
+        $fraction = $increment % 100;
+
+        return 0 === $fraction ? sprintf('%02d', $whole) : sprintf('%02d.%02d', $whole, $fraction);
     }
 
     /**
