@@ -8,9 +8,11 @@ title: Moodle Plugin CI Commands
 * [`add-config`](#add-config)
 * [`add-plugin`](#add-plugin)
 * [`behat`](#behat)
+* [`clean`](#clean)
 * [`codechecker`](#phpcs)
 * [`codefixer`](#phpcbf)
 * [`completion`](#completion)
+* [`composer-build`](#composer-build)
 * [`coveralls-upload`](#coveralls-upload)
 * [`grunt`](#grunt)
 * [`help`](#help)
@@ -428,6 +430,99 @@ Do not ask any interactive question
 * Is negatable: no
 * Default: `false`
 
+`clean`
+-------
+
+Delete development files from a plugin, such as its version control and CI configuration
+
+### Usage
+
+* `clean [-d|--delete DELETE] [--] <plugin>`
+
+Deletes files and directories from the plugin, so they are not in a release of it. By default these are: .git, .github, .gitlab-ci.yml, .gitignore, .gitattributes, .travis.yml. Give --delete to say what to delete instead, which replaces the default. Paths are relative to the plugin, and may use the wildcards * and ?. Nothing outside of the plugin is ever deleted, and a path that does not exist is skipped. The plugin directory is modified in place, so run it on a copy of the plugin when building a release.
+
+### Arguments
+
+#### `plugin`
+
+Path to the plugin
+
+* Is required: yes
+* Is array: no
+* Default: `NULL`
+
+### Options
+
+#### `--delete|-d`
+
+A path in the plugin to delete, instead of the default paths. Can be given many times.
+
+* Accept value: yes
+* Is value required: yes
+* Is multiple: yes
+* Is negatable: no
+* Default: `array ()`
+
+#### `--help|-h`
+
+Display help for the given command. When no command is given display help for the list command
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--quiet|-q`
+
+Do not output any message
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--verbose|-v|-vv|-vvv`
+
+Increase the verbosity of messages: 1 for normal output, 2 for more verbose output and 3 for debug
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--version|-V`
+
+Display this application version
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--ansi|--no-ansi`
+
+Force (or disable --no-ansi) ANSI output
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: yes
+* Default: `NULL`
+
+#### `--no-interaction|-n`
+
+Do not ask any interactive question
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
 `completion`
 ------------
 
@@ -479,6 +574,119 @@ The shell type (e.g. "bash"), the value of the "$SHELL" env var will be used if 
 #### `--debug`
 
 Tail the completion debug log
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--help|-h`
+
+Display help for the given command. When no command is given display help for the list command
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--quiet|-q`
+
+Do not output any message
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--verbose|-v|-vv|-vvv`
+
+Increase the verbosity of messages: 1 for normal output, 2 for more verbose output and 3 for debug
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--version|-V`
+
+Display this application version
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--ansi|--no-ansi`
+
+Force (or disable --no-ansi) ANSI output
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: yes
+* Default: `NULL`
+
+#### `--no-interaction|-n`
+
+Do not ask any interactive question
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+`composer-build`
+----------------
+
+Generate version.php from composer.json, and optionally add the production dependencies
+
+### Usage
+
+* `composer-build [--vendor] [--update-lock] [--force] [--] <plugin>`
+
+Generates version.php from the metadata in composer.json, and adds the plugin as moodle-plugin/COMPONENT to its provide section, at the plugin version. With --vendor it also installs the production dependencies that are locked in composer.lock into vendor/, with composer install, and writes a thirdpartylibs.xml that lists the packages. The locked versions are always the ones that are installed. The lock only gets its hash made again, as that changes with every version of the plugin. An existing vendor/ and thirdpartylibs.xml are replaced. When there is no composer.lock, or it cannot install what composer.json requires, the command stops with the exit code 3. Make a new lock with --update-lock, which resolves the dependencies afresh with composer update, so it is the only way that versions change. The moodle/lms requirement only describes the supported Moodle branches, so with --vendor it is removed from composer.json rather than installed, and the lock is of the file without it. The plugin directory is modified in place, so run it on a copy of the plugin when building a release. An existing version.php is only replaced when --force is given, unless it is the same as the generated one.
+
+### Arguments
+
+#### `plugin`
+
+Path to the plugin
+
+* Is required: yes
+* Is array: no
+* Default: `NULL`
+
+### Options
+
+#### `--vendor`
+
+Also install the production dependencies that are locked in composer.lock, with a thirdpartylibs.xml
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--update-lock`
+
+Resolve the dependencies afresh and write a new composer.lock, instead of installing the locked ones. Implies --vendor
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--force`
+
+Replace an existing version.php that differs from the generated one
 
 * Accept value: no
 * Is value required: no
@@ -2483,7 +2691,7 @@ Path to the plugin
 
 #### `--baseline-dir`
 
-Copy of the previous release or version of the plugin; its version.php is the baseline the plugin version must increase from. Omit for a new plugin.
+Copy of the previous plugin; its version.php is the baseline the plugin version must increase from. Omit for a new plugin.
 
 * Accept value: yes
 * Is value required: yes
@@ -2493,7 +2701,7 @@ Copy of the previous release or version of the plugin; its version.php is the ba
 
 #### `--version-policy`
 
-Either "latest" or "frozen"; required with --baseline-dir. This is used when multiple branches or versions of a plugin are maintained. The "latest" policy is used on the latest branch/version and enforces that the date must increase. The "frozen" policy is used on all other branches, and enforces that only minor version bumps occur. This stops the older "frozen" branches from overtaking the "latest" branch's version number which can cause issues when upgrading. 
+Either "latest" or "frozen"; required with --baseline-dir
 
 * Accept value: yes
 * Is value required: yes

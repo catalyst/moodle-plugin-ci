@@ -18,6 +18,8 @@ Always a good idea to check the [change log](CHANGELOG.md) if something suddenly
 * [CLI commands and options](CLI.md): the available `moodle-plugin-ci` commands and their options.
 * [Moodle App](MoodleApp.md): how to configure `moodle-plugin-ci` to test plugins with mobile support.
 * [Version checks](VersionCheck.md): how to check `version.php` and the version increase with the `version` command.
+* [Cleaning a plugin](Clean.md): how to delete development files, such as `.github`, from a plugin before releasing it with the `clean` command.
+* [Composer builds](ComposerBuild.md): how to build the Composer and ZIP releases of a plugin that is defined by its `composer.json`.
 
 ## Test steps quick start
 

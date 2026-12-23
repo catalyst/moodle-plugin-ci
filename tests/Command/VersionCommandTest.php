@@ -64,6 +64,21 @@ class VersionCommandTest extends FilesystemTestCase
         $this->assertSame(0, $commandTester->getStatusCode());
     }
 
+    // A fractional version bump from a fractional baseline passes.
+    public function testFractionalIncreaseFromBaselineDirPasses(): void
+    {
+        $this->versionFile('base', "\$plugin->version = 2022060100.01;\n");
+        $this->versionFile('plugin', "\$plugin->version = 2022060100.02;\n\$plugin->component = 'mod_example';\n");
+
+        $commandTester = $this->execute([
+            'plugin'           => $this->tempDir . '/plugin',
+            '--baseline-dir'   => $this->tempDir . '/base',
+            '--version-policy' => 'latest',
+        ]);
+
+        $this->assertSame(0, $commandTester->getStatusCode());
+    }
+
     // A version equal to the baseline fails with the baseline message.
     public function testNoIncreaseFromBaselineDirFails(): void
     {
@@ -115,6 +130,21 @@ class VersionCommandTest extends FilesystemTestCase
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('must be an integer literal');
+
+        $this->execute([
+            'plugin'           => $this->plugin(2022060101),
+            '--baseline-dir'   => $this->tempDir . '/base',
+            '--version-policy' => 'latest',
+        ]);
+    }
+
+    // A baseline float with more than two decimal places is rejected.
+    public function testBaselineFloatWithTooManyDecimalPlacesThrows(): void
+    {
+        $this->versionFile('base', "\$plugin->version = 2022060100.001;\n");
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('at most 2 decimal places');
 
         $this->execute([
             'plugin'           => $this->plugin(2022060101),

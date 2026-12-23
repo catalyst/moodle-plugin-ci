@@ -43,7 +43,7 @@ class VersionValidatorTest extends \PHPUnit\Framework\TestCase
         $this->files = [];
     }
 
-    private function verifyBody(string $body, ?int $baseline = null, ?string $policy = null): VersionResult
+    private function verifyBody(string $body, $baseline = null, ?string $policy = null): VersionResult
     {
         // The parser only accepts ".php" files, so the temp file needs that extension.
         $path          = sys_get_temp_dir() . '/' . uniqid('version', true) . '.php';
@@ -74,18 +74,25 @@ class VersionValidatorTest extends \PHPUnit\Framework\TestCase
         $this->assertPasses($this->verifyBody($this->minimal()));
     }
 
-    // A release given as a string or an integer literal passes.
-    public function testStringAndIntegerReleasePass(): void
+    // A release given as a string or numeric literal passes.
+    public function testStringAndNumericReleasePass(): void
     {
         $this->assertPasses($this->verifyBody($this->minimal("\$plugin->release = '1.0';\n")));
         $this->assertPasses($this->verifyBody($this->minimal("\$plugin->release = 2022060100;\n")));
+        $this->assertPasses($this->verifyBody($this->minimal("\$plugin->release = 1.5;\n")));
+    }
+
+    public function testFractionalReleaseMatchingBumpedVersionPasses(): void
+    {
+        $body = "\$plugin->version = 2022060109.07;\n\$plugin->release = 2022060109.07;\n\$plugin->component = 'mod_example';\n";
+        $this->assertPasses($this->verifyBody($body, 2022060109.05, VersionValidator::POLICY_LATEST));
     }
 
     // An empty or non-literal release fails.
     public function testEmptyOrNonLiteralReleaseFails(): void
     {
         $this->assertFails($this->verifyBody($this->minimal("\$plugin->release = '';\n")));
-        $this->assertFails($this->verifyBody($this->minimal("\$plugin->release = 1.5;\n")));
+        $this->assertFails($this->verifyBody($this->minimal("\$plugin->release = ['1.0'];\n")));
     }
 
     // A missing $plugin->component fails.
@@ -118,10 +125,18 @@ class VersionValidatorTest extends \PHPUnit\Framework\TestCase
         $this->assertPasses($this->verifyBody($this->minimal("\$plugin->requires = 2022041900;\n")));
     }
 
-    // A float $plugin->version fails.
-    public function testFloatVersionFails(): void
+    // A float $plugin->version with up to two decimal places passes.
+    public function testFloatVersionPasses(): void
     {
-        $this->assertFails($this->verifyBody("\$plugin->version = 2022060100.00;\n\$plugin->component = 'mod_example';\n"));
+        $this->assertPasses($this->verifyBody("\$plugin->version = 2022060100.00;\n\$plugin->component = 'mod_example';\n"));
+        $this->assertPasses($this->verifyBody("\$plugin->version = 2022060100.01;\n\$plugin->component = 'mod_example';\n"));
+        $this->assertPasses($this->verifyBody("\$plugin->version = 2022060100.1;\n\$plugin->component = 'mod_example';\n"));
+    }
+
+    // A float version with more than two decimal places fails.
+    public function testFloatVersionWithTooManyDecimalPlacesFails(): void
+    {
+        $this->assertFails($this->verifyBody("\$plugin->version = 2022060100.001;\n\$plugin->component = 'mod_example';\n"));
     }
 
     // A version with an invalid date (30 February) fails.
@@ -275,6 +290,20 @@ class VersionValidatorTest extends \PHPUnit\Framework\TestCase
         $this->assertPasses($this->verifyBody($body, 2026042000, VersionValidator::POLICY_LATEST));
     }
 
+    // Latest policy accepts fractional version bumps up to two decimal places.
+    public function testBaselineLatestFractionalIncrementPasses(): void
+    {
+        $body = "\$plugin->version = 2026042000.02;\n\$plugin->component = 'mod_example';\n";
+        $this->assertPasses($this->verifyBody($body, 2026042000.01, VersionValidator::POLICY_LATEST));
+    }
+
+    // A fractional version that does not exceed its baseline fails.
+    public function testBaselineLatestUnchangedFractionalVersionFails(): void
+    {
+        $body = "\$plugin->version = 2026042000.01;\n\$plugin->component = 'mod_example';\n";
+        $this->assertFails($this->verifyBody($body, 2026042000.01, VersionValidator::POLICY_LATEST));
+    }
+
     // Latest policy: a cumulative same-date increase over the baseline passes.
     public function testBaselineLatestSameDateCumulativePasses(): void
     {
@@ -308,6 +337,13 @@ class VersionValidatorTest extends \PHPUnit\Framework\TestCase
     {
         $body = "\$plugin->version = 2026042001;\n\$plugin->component = 'mod_example';\n";
         $this->assertPasses($this->verifyBody($body, 2026042000, VersionValidator::POLICY_FROZEN));
+    }
+
+    // Frozen policy accepts fractional version bumps while keeping the date unchanged.
+    public function testBaselineFrozenFractionalIncrementPasses(): void
+    {
+        $body = "\$plugin->version = 2026042000.02;\n\$plugin->component = 'mod_example';\n";
+        $this->assertPasses($this->verifyBody($body, 2026042000.01, VersionValidator::POLICY_FROZEN));
     }
 
     // Frozen policy: a cumulative same-date increase over the baseline passes.

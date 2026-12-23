@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<libraries>
+  <library>
+    <location>vendor/symfony/polyfill-ctype</location>
+    <name>Symfony polyfill for ctype functions</name>
+    <version>v1.27.0</version>
+    <license>MIT</license>
+    <licenseversion/>
+  </library>
+  <library>
+    <location>vendor/symfony/yaml</location>
+    <name>Symfony Yaml Component</name>
+    <version>v3.4.47</version>
+    <license>MIT</license>
+    <licenseversion/>
+  </library>
+  <library>
+    <location>vendor/composer</location>
+    <location>vendor/autoload.php</location>
+    <name>Dependency Manager</name>
+    <version/>
+    <license>MIT</license>
+    <licenseversion/>
+  </library>
+</libraries>

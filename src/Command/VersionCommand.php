@@ -15,6 +15,7 @@ namespace MoodlePluginCI\Command;
 use MoodlePluginCI\PluginValidate\Version\MoodleBranches;
 use MoodlePluginCI\PluginValidate\Version\VersionFileReader;
 use MoodlePluginCI\PluginValidate\Version\VersionValidator;
+use PhpParser\Node\Scalar\Float_;
 use PhpParser\Node\Scalar\Int_;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -61,7 +62,10 @@ class VersionCommand extends AbstractPluginCommand
         return $result->isValid ? 0 : 1;
     }
 
-    private function readBaselineVersion(string $dir): int
+    /**
+     * @return int|float
+     */
+    private function readBaselineVersion(string $dir)
     {
         $path = rtrim($dir, '/') . '/version.php';
         if (!is_file($path)) {
@@ -69,10 +73,24 @@ class VersionCommand extends AbstractPluginCommand
         }
 
         $version = (new VersionFileReader())->read($path)['properties']['version'] ?? null;
-        if (!$version instanceof Int_) {
+        if ($version instanceof Int_) {
+            return $version->value;
+        }
+
+        if ($version instanceof Float_) {
+            $rawValue = $version->getAttribute('rawValue');
+            if (is_string($rawValue)) {
+                $rawValue = str_replace('_', '', $rawValue);
+            }
+            if (is_string($rawValue) && preg_match('/^\d{10}\.\d{1,2}$/D', $rawValue)) {
+                return $version->value;
+            }
+        }
+
+        if (!$version instanceof Int_ && !$version instanceof Float_) {
             throw new \InvalidArgumentException(sprintf('Baseline $plugin->version must be an integer literal: %s', $path));
         }
 
-        return $version->value;
+        throw new \InvalidArgumentException(sprintf('Baseline $plugin->version must have at most 2 decimal places: %s', $path));
     }
 }
