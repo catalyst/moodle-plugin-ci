@@ -11,7 +11,7 @@ The format of this change log follows the advice given at [Keep a CHANGELOG](htt
 ## [Unreleased]
 ### Added
 - New `clean` command that deletes development files, such as `.github`, from a plugin before it is released. It deletes a default list of paths, or the paths that are given with `--delete`.
-- New `composer-build` command that generates `version.php` from the `composer.json` of a plugin, and declares the plugin as the virtual package `moodle-plugin/COMPONENT`. With `--vendor` it also installs the production dependencies into `vendor/`, and generates a `composer.lock` and a `thirdpartylibs.xml` that lists them.
+- New `composer-build` command that generates `version.php` from the `composer.json` of a plugin, and declares the plugin as the virtual package `moodle-plugin/COMPONENT`. With `--vendor` it also installs the production dependencies that are locked in `composer.lock` into `vendor/` with `composer install`, and generates a `thirdpartylibs.xml` that lists them. It stops with the exit code 3 when there is no lock, or it cannot install `composer.json`, and `--update-lock` makes a new lock.
 
 ### Fixed
 - Fixed `phpcs`, `phpcbf` and `phpdoc` commands failing on plugins with many files, because the list of files was longer than the command line allows. `phpcs` and `phpcbf` now read the files from a file list, and `phpdoc` checks them in batches.

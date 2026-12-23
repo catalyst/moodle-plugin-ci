@@ -648,9 +648,9 @@ Generate version.php from composer.json, and optionally add the production depen
 
 ### Usage
 
-* `composer-build [--vendor] [--force] [--] <plugin>`
+* `composer-build [--vendor] [--update-lock] [--force] [--] <plugin>`
 
-Generates version.php from the metadata in composer.json, and adds the plugin as moodle-plugin/COMPONENT to its provide section, at the plugin version. With --vendor it also resolves the production dependencies afresh, installs them into vendor/, and writes the resulting composer.lock, and a thirdpartylibs.xml that lists the packages. An existing composer.lock, vendor/ and thirdpartylibs.xml are then replaced. The moodle/lms requirement only describes the supported Moodle branches, so with --vendor it is removed from composer.json rather than installed. The plugin directory is modified in place, so run it on a copy of the plugin when building a release. An existing version.php is only replaced when --force is given, unless it is the same as the generated one.
+Generates version.php from the metadata in composer.json, and adds the plugin as moodle-plugin/COMPONENT to its provide section, at the plugin version. With --vendor it also installs the production dependencies that are locked in composer.lock into vendor/, with composer install, and writes a thirdpartylibs.xml that lists the packages. The locked versions are always the ones that are installed. The lock only gets its hash made again, as that changes with every version of the plugin. An existing vendor/ and thirdpartylibs.xml are replaced. When there is no composer.lock, or it cannot install what composer.json requires, the command stops with the exit code 3. Make a new lock with --update-lock, which resolves the dependencies afresh with composer update, so it is the only way that versions change. The moodle/lms requirement only describes the supported Moodle branches, so with --vendor it is removed from composer.json rather than installed, and the lock is of the file without it. The plugin directory is modified in place, so run it on a copy of the plugin when building a release. An existing version.php is only replaced when --force is given, unless it is the same as the generated one.
 
 ### Arguments
 
@@ -666,7 +666,17 @@ Path to the plugin
 
 #### `--vendor`
 
-Also install the production dependencies, with a composer.lock and thirdpartylibs.xml
+Also install the production dependencies that are locked in composer.lock, with a thirdpartylibs.xml
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--update-lock`
+
+Resolve the dependencies afresh and write a new composer.lock, instead of installing the locked ones. Implies --vendor
 
 * Accept value: no
 * Is value required: no

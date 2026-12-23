@@ -153,44 +153,130 @@ class ComposerBuildCommandTest extends FilesystemTestCase
         $this->assertSame(json_encode($composer), file_get_contents($this->pluginDir . '/composer.json'));
     }
 
-    // Moodle is dropped from the requirements, then Composer installs from scratch, and the libraries are listed.
-    public function testVendorInstallsDependenciesAndListsThem(): void
+    // Moodle is dropped from the requirements, and the dependencies are installed from the lock that is there, which is kept.
+    public function testVendorInstallsTheLockedDependenciesAndListsThem(): void
     {
-        $this->dumpFile('plugin/composer.lock', 'stale lock');
+        $lock = file_get_contents(self::FIXTURES . '/composer.lock');
+        $this->dumpFile('plugin/composer.lock', $lock);
         $this->dumpFile('plugin/vendor/stale.txt', 'stale dependency');
         $this->dumpFile('plugin/thirdpartylibs.xml', 'stale libraries');
 
         $ran            = [];
         $execute        = new CallbackExecute();
-        $execute->onRun = function (Process $process) use (&$ran) {
+        $execute->onRun = function (Process $process) use (&$ran, $lock) {
             $ran[] = [$process->getCommandLine(), $process->getWorkingDirectory(), $process->getTimeout()];
 
-            // Composer must see the final composer.json, and start with nothing installed.
+            // Composer must see the final composer.json, and the lock of the plugin must not be touched by anything
+            // but the commands.
             $composer = json_decode(file_get_contents($this->pluginDir . '/composer.json'), true);
             $this->assertArrayNotHasKey('moodle/lms', $composer['require']);
             $this->assertSame('20261223.0', $composer['provide']['moodle-plugin/mod_cms']);
-            $this->assertFileDoesNotExist($this->pluginDir . '/composer.lock');
+            $this->assertSame($lock, file_get_contents($this->pluginDir . '/composer.lock'));
             $this->assertFileDoesNotExist($this->pluginDir . '/vendor/stale.txt');
 
-            $this->installExampleLock();
+            if (false !== strpos($process->getCommandLine(), "'install'")) {
+                $this->installExampleLock();
+            }
         };
 
         $commandTester = $this->execute(['--vendor' => true], $execute);
 
         $this->assertSame(0, $commandTester->getStatusCode());
-        $this->assertCount(1, $ran);
-        $this->assertStringContainsString("'composer' 'update' '--no-dev'", $ran[0][0]);
-        $this->assertSame($this->pluginDir, $ran[0][1]);
-        $this->assertNull($ran[0][2], 'Composer can take a long time, so it must not time out.');
+        $this->assertCount(2, $ran);
+        // The hash of the lock is made again, which does not change any package, and then they are installed.
+        $this->assertStringContainsString("'composer' 'update' '--lock'", $ran[0][0]);
+        $this->assertStringContainsString("'composer' 'install' '--no-dev'", $ran[1][0]);
+        $this->assertStringNotContainsString("'update' '--no-dev'", $ran[0][0] . $ran[1][0], 'Nothing is resolved afresh.');
+        foreach ($ran as $process) {
+            $this->assertSame($this->pluginDir, $process[1]);
+            $this->assertNull($process[2], 'Composer can take a long time, so it must not time out.');
+        }
 
         // The Moodle requirement was still used for the version.php.
         $this->assertSame(file_get_contents(self::FIXTURES . '/version.php'), file_get_contents($this->pluginDir . '/version.php'));
         $this->assertSame(file_get_contents(self::FIXTURES . '/thirdpartylibs.xml'), file_get_contents($this->pluginDir . '/thirdpartylibs.xml'));
+        $this->assertSame($lock, file_get_contents($this->pluginDir . '/composer.lock'));
         $this->assertStringContainsString('Removed moodle/lms', $commandTester->getDisplay());
+    }
+
+    // Without a lock nothing is installed, as Composer would resolve the newest versions.
+    public function testVendorNeedsALockFile(): void
+    {
+        $execute        = new CallbackExecute();
+        $execute->onRun = function () {
+            $this->fail('Composer must not run.');
+        };
+
+        try {
+            $this->execute(['--vendor' => true], $execute);
+            $this->fail('Expected an exception.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame(ComposerBuildCommand::EXIT_LOCK, $e->getCode());
+            $this->assertStringContainsString('--update-lock', $e->getMessage());
+        }
+        $this->assertFileDoesNotExist($this->pluginDir . '/vendor');
+        // So it can be run again with --update-lock, which needs it for the version.php.
+        $this->assertArrayHasKey('moodle/lms', json_decode(file_get_contents($this->pluginDir . '/composer.json'), true)['require']);
+    }
+
+    // The locked packages are not enough for composer.json, so a new lock is needed.
+    public function testVendorFailsWhenTheLockCannotInstall(): void
+    {
+        $this->dumpFile('plugin/composer.lock', file_get_contents(self::FIXTURES . '/composer.lock'));
+        $execute = new class extends CallbackExecute {
+            public function passThroughProcess(Process $process): Process
+            {
+                $process = parent::passThroughProcess($process);
+
+                return false !== strpos($process->getCommandLine(), "'install'") ? $this->failed() : $process;
+            }
+
+            private function failed(): Process
+            {
+                $failed = \Mockery::mock(Process::class);
+                $failed->shouldReceive('isSuccessful')->andReturn(false);
+
+                return $failed;
+            }
+        };
+
+        try {
+            $this->execute(['--vendor' => true], $execute);
+            $this->fail('Expected an exception.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame(ComposerBuildCommand::EXIT_LOCK, $e->getCode());
+            $this->assertStringContainsString('--update-lock', $e->getMessage());
+        }
+    }
+
+    // A new lock is made from scratch, so the dependencies are resolved afresh, and it replaces whatever is there.
+    public function testUpdateLockResolvesAfresh(): void
+    {
+        $this->dumpFile('plugin/composer.lock', 'stale lock');
+        $this->dumpFile('plugin/vendor/stale.txt', 'stale dependency');
+
+        $ran            = [];
+        $execute        = new CallbackExecute();
+        $execute->onRun = function (Process $process) use (&$ran) {
+            $ran[] = $process->getCommandLine();
+            $this->assertFileDoesNotExist($this->pluginDir . '/composer.lock');
+            $this->assertFileDoesNotExist($this->pluginDir . '/vendor/stale.txt');
+            $this->installExampleLock();
+        };
+
+        $commandTester = $this->execute(['--update-lock' => true], $execute);
+
+        $this->assertSame(0, $commandTester->getStatusCode());
+        $this->assertCount(1, $ran);
+        $this->assertStringContainsString("'composer' 'update' '--no-dev'", $ran[0]);
+        $this->assertSame(file_get_contents(self::FIXTURES . '/composer.lock'), file_get_contents($this->pluginDir . '/composer.lock'));
+        $this->assertSame(file_get_contents(self::FIXTURES . '/thirdpartylibs.xml'), file_get_contents($this->pluginDir . '/thirdpartylibs.xml'));
     }
 
     public function testVendorFailsWhenComposerInstallsNothing(): void
     {
+        $this->dumpFile('plugin/composer.lock', file_get_contents(self::FIXTURES . '/composer.lock'));
+
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Composer did not create');
         $this->execute(['--vendor' => true], new CallbackExecute());
@@ -232,17 +318,66 @@ class ComposerBuildCommandTest extends FilesystemTestCase
         }
 
         try {
-            // The release is built first, then the dependencies are added to it.
-            foreach ([[], ['--vendor' => true]] as $input) {
-                $commandTester = $this->execute($input);
-                $this->assertSame(0, $commandTester->getStatusCode(), $commandTester->getDisplay());
+            $commandTester = $this->execute();
+            $this->assertSame(0, $commandTester->getStatusCode(), $commandTester->getDisplay());
+
+            // There is nothing to install the dependencies from yet, and they are not resolved without being asked to.
+            try {
+                $this->execute(['--vendor' => true]);
+                $this->fail('Expected an exception.');
+            } catch (\RuntimeException $e) {
+                $this->assertSame(ComposerBuildCommand::EXIT_LOCK, $e->getCode());
             }
+            $this->assertFileDoesNotExist($this->pluginDir . '/composer.lock');
+
+            $commandTester = $this->execute(['--update-lock' => true]);
+            $this->assertSame(0, $commandTester->getStatusCode(), $commandTester->getDisplay());
+            $this->assertInstalledFromTheLock();
+
+            // A new version of the plugin changes the hash of the lock, and nothing else. The packages stay as they are.
+            $lock = json_decode(file_get_contents($this->pluginDir . '/composer.lock'), true);
+            $this->dumpFile('plugin/vendor/stale.txt', 'stale dependency');
+            $composer                          = json_decode(file_get_contents($this->pluginDir . '/composer.json'), true);
+            $composer['version']               = '20261224.0';
+            $composer['require']['moodle/lms'] = '>= 5.3 <= 5.3'; // A real run is of a new copy of the plugin, which has it.
+            $this->dumpFile('plugin/composer.json', json_encode($composer));
+
+            $commandTester = $this->execute(['--vendor' => true, '--force' => true]);
+
+            $this->assertSame(0, $commandTester->getStatusCode(), $commandTester->getDisplay());
+            $relocked = json_decode(file_get_contents($this->pluginDir . '/composer.lock'), true);
+            $this->assertSame($lock['packages'], $relocked['packages']);
+            $this->assertNotSame($lock['content-hash'], $relocked['content-hash']);
+            $this->assertFileDoesNotExist($this->pluginDir . '/vendor/stale.txt');
+            $this->assertStringContainsString('2026122400', file_get_contents($this->pluginDir . '/version.php'));
+
+            // A requirement that the lock does not have cannot be installed, so a new lock has to be asked for.
+            $composer                            = json_decode(file_get_contents($this->pluginDir . '/composer.json'), true);
+            $composer['require']['fixture/more'] = '1.0';
+            $composer['require']['moodle/lms']   = '>= 5.3 <= 5.3';
+            $composer['repositories'][]          = ['type' => 'package', 'package' => ['name' => 'fixture/more', 'version' => '1.0.0', 'type' => 'metapackage']];
+            $this->dumpFile('plugin/composer.json', json_encode($composer));
+            try {
+                $this->execute(['--vendor' => true]);
+                $this->fail('Expected an exception.');
+            } catch (\RuntimeException $e) {
+                $this->assertSame(ComposerBuildCommand::EXIT_LOCK, $e->getCode());
+                $this->assertStringContainsString('--update-lock', $e->getMessage());
+            }
+            $this->assertSame($relocked['packages'], json_decode(file_get_contents($this->pluginDir . '/composer.lock'), true)['packages'], 'The lock was not resolved again.');
+
+            $this->execute(['--update-lock' => true]);
+            $names = array_column(json_decode(file_get_contents($this->pluginDir . '/composer.lock'), true)['packages'], 'name');
+            $this->assertContains('fixture/more', $names);
         } finally {
             foreach ($previous as $name => $value) {
                 putenv(false === $value ? $name : $name . '=' . $value);
             }
         }
+    }
 
+    private function assertInstalledFromTheLock(): void
+    {
         $built = json_decode(file_get_contents($this->pluginDir . '/composer.json'), true);
         $this->assertSame('20261223.0', $built['provide']['moodle-plugin/mod_cms']);
         $this->assertArrayNotHasKey('moodle/lms', $built['require']);

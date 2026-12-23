@@ -3,10 +3,10 @@ layout: page
 title: Composer builds
 ---
 
-Some plugins are defined by their `composer.json` alone, with no `version.php` in the repository. The `composer-build` command turns such a plugin into two releases that build on each other:
+Some plugins are defined by their `composer.json` alone. The `composer-build` command makes the files of the plugin that come from it, so they can be committed, and adds the dependencies to make a ZIP release:
 
-1. **The Composer release**: the plugin source with a generated `version.php`, and a `composer.json` that declares the plugin as the virtual package `moodle-plugin/COMPONENT`.
-2. **The ZIP release**: the Composer release, plus the production dependencies in `vendor/`, a `composer.lock` and a generated `thirdpartylibs.xml`. This is what the `--vendor` option adds.
+1. **The files that come from `composer.json`**: a generated `version.php`, and a `composer.json` that declares the plugin as the virtual package `moodle-plugin/COMPONENT`. These can be committed, so the plugin repository is itself the release for Composer.
+2. **The ZIP release**: the plugin, plus the production dependencies in `vendor/` that are locked in `composer.lock`, and a generated `thirdpartylibs.xml`. This is what the `--vendor` option adds.
 
 The command modifies the plugin directory in place. Run it on a copy of the plugin, e.g. one prepared for the release, not on your working copy. To leave out development files such as `.github`, use the [clean](Clean.md) command first.
 
@@ -67,26 +67,37 @@ An existing `version.php` is not replaced unless `--force` is given. The excepti
 moodle-plugin-ci composer-build --vendor plugin
 ```
 
-With `--vendor` the command also resolves the production dependencies afresh with `composer update --no-dev`, so a `composer.lock` or `vendor/` that exists is replaced. It then generates `thirdpartylibs.xml`, replacing any existing one. `composer` must be available on the `PATH`.
+With `--vendor` the command also installs the production dependencies that are locked in `composer.lock` into `vendor/`, with `composer install --no-dev`, so the versions that are installed are always the locked ones. It then generates `thirdpartylibs.xml`, replacing any existing one, and replaces any existing `vendor/`. `composer` must be available on the `PATH`.
 
-The `moodle/lms` requirement only describes the supported Moodle branches, so it is removed from `composer.json` instead of being installed. It is still used to generate `version.php`.
+The hash of `composer.lock` covers the `version` and the `provide` section of `composer.json`, so it changes with every version of the plugin, even when no dependency does. The command makes the hash again with `composer update --lock`, which does not change a package, before it installs. The `composer.lock` of the plugin is changed by that, and nothing else.
 
-The `thirdpartylibs.xml` lists every production package of `composer.lock` where it is really installed. The name is the package description, falling back to the package name, and the license is the package license, or `Unknown`. A metapackage installs no files, so it has no location. Composer itself is listed too. The packages must be installed inside the plugin directory.
+The `moodle/lms` requirement only describes the supported Moodle branches, so it is removed from `composer.json` instead of being installed, and `composer.lock` is of the file without it. It is still used to generate `version.php`.
+
+The `thirdpartylibs.xml` lists every production package of `composer.lock` where it is really installed. The name is the package description, falling back to the package name, and the license is the package license, or `Unknown`. A metapackage installs no files, so it has no location. Composer itself is listed too. The packages must be installed inside the plugin directory. As the locked versions are the ones that are installed, it is always the same for the same `composer.lock`.
+
+### Making a new lock
+
+```bash
+moodle-plugin-ci composer-build --update-lock plugin
+```
+
+When there is no `composer.lock`, or the locked packages are not enough for `composer.json` (a requirement was added or changed), `--vendor` stops with the exit code 3, and `composer.json` is left as it was. It does not resolve anything, as that would give the newest versions. `--update-lock` resolves the dependencies afresh with `composer update --no-dev`, replaces `composer.lock` and `vendor/`, and installs them. It implies `--vendor`. It is the only way that the versions of the dependencies change, so commit the `composer.lock` it makes.
 
 ## Example
 
-Build both releases from a plugin in `plugin`:
+Prepare a plugin in `plugin` for a commit, and make a ZIP release of it:
 
 ```bash
-cp -r plugin composer-release
-moodle-plugin-ci composer-build composer-release
-# composer-release is now the Composer release.
+# When composer.json changed: the lock may need to be made again.
+moodle-plugin-ci composer-build --force --vendor plugin || [ $? -eq 3 ] && moodle-plugin-ci composer-build --force --update-lock plugin
+# The files that came from composer.json are now in plugin, and can be committed. Use a copy for the ZIP release.
 
-cp -r composer-release zip-release
-moodle-plugin-ci composer-build --vendor zip-release
+cp -r plugin zip-release
+moodle-plugin-ci clean zip-release
+moodle-plugin-ci composer-build --force --vendor zip-release
 # zip-release is now the content of the ZIP release.
 ```
 
 ## Limitations
 
-* Requirements on `moodle-plugin/*` packages are not treated specially by `--vendor`: Composer resolves them like any other package.
+* Requirements on `moodle-plugin/*` packages are not treated specially by `--vendor` or `--update-lock`: Composer resolves them like any other package.
