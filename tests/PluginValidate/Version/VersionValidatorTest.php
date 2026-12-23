@@ -74,18 +74,25 @@ class VersionValidatorTest extends \PHPUnit\Framework\TestCase
         $this->assertPasses($this->verifyBody($this->minimal()));
     }
 
-    // A release given as a string or an integer literal passes.
-    public function testStringAndIntegerReleasePass(): void
+    // A release given as a string or numeric literal passes.
+    public function testStringAndNumericReleasePass(): void
     {
         $this->assertPasses($this->verifyBody($this->minimal("\$plugin->release = '1.0';\n")));
         $this->assertPasses($this->verifyBody($this->minimal("\$plugin->release = 2022060100;\n")));
+        $this->assertPasses($this->verifyBody($this->minimal("\$plugin->release = 1.5;\n")));
+    }
+
+    public function testFractionalReleaseMatchingBumpedVersionPasses(): void
+    {
+        $body = "\$plugin->version = 2022060109.07;\n\$plugin->release = 2022060109.07;\n\$plugin->component = 'mod_example';\n";
+        $this->assertPasses($this->verifyBody($body, 2022060109.05, VersionValidator::POLICY_LATEST));
     }
 
     // An empty or non-literal release fails.
     public function testEmptyOrNonLiteralReleaseFails(): void
     {
         $this->assertFails($this->verifyBody($this->minimal("\$plugin->release = '';\n")));
-        $this->assertFails($this->verifyBody($this->minimal("\$plugin->release = 1.5;\n")));
+        $this->assertFails($this->verifyBody($this->minimal("\$plugin->release = ['1.0'];\n")));
     }
 
     // A missing $plugin->component fails.

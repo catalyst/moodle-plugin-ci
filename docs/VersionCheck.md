@@ -17,6 +17,8 @@ moodle-plugin-ci version plugin
 
 This checks properties such as `$plugin->version` (YYYYMMDDXX form, optionally with up to two decimal places, and not in the future), `$plugin->component`, `$plugin->requires`, `$plugin->supported`, `$plugin->incompatible` and `$plugin->maturity`.
 
+When present, `$plugin->release` can be a non-empty string or a numeric literal, including a fractional version number.
+
 ## Checking the version increase
 
 To check that the version increases, pass the base branch's `version.php` with `--baseline-dir` and choose a `--version-policy`. Both options must be given together.

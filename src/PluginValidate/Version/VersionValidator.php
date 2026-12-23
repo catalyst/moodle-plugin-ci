@@ -313,10 +313,10 @@ class VersionValidator
 
     private function checkRelease(array &$messages, Expr $expr): void
     {
-        // Plugins commonly set the release to the version number, so an integer literal is as valid as a string.
-        $valid = ($expr instanceof String_ && trim($expr->value) !== '') || $expr instanceof Int_;
+        // Plugins commonly set the release to the version number.
+        $valid = ($expr instanceof String_ && trim($expr->value) !== '') || $expr instanceof Int_ || $expr instanceof Float_;
         if (!$valid) {
-            $this->addError($messages, '$plugin->release must be a non-empty string or integer literal');
+            $this->addError($messages, '$plugin->release must be a non-empty string or numeric literal');
         }
     }
 
