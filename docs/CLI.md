@@ -8,6 +8,7 @@ title: Moodle Plugin CI Commands
 * [`add-config`](#add-config)
 * [`add-plugin`](#add-plugin)
 * [`behat`](#behat)
+* [`clean`](#clean)
 * [`codechecker`](#phpcs)
 * [`codefixer`](#phpcbf)
 * [`completion`](#completion)
@@ -368,6 +369,99 @@ Colour mode to run the tests in, for themes which support colour modes, e.g. lig
 * Is multiple: no
 * Is negatable: no
 * Default: `''`
+
+#### `--help|-h`
+
+Display help for the given command. When no command is given display help for the list command
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--quiet|-q`
+
+Do not output any message
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--verbose|-v|-vv|-vvv`
+
+Increase the verbosity of messages: 1 for normal output, 2 for more verbose output and 3 for debug
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--version|-V`
+
+Display this application version
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+#### `--ansi|--no-ansi`
+
+Force (or disable --no-ansi) ANSI output
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: yes
+* Default: `NULL`
+
+#### `--no-interaction|-n`
+
+Do not ask any interactive question
+
+* Accept value: no
+* Is value required: no
+* Is multiple: no
+* Is negatable: no
+* Default: `false`
+
+`clean`
+-------
+
+Delete development files from a plugin, such as its version control and CI configuration
+
+### Usage
+
+* `clean [-d|--delete DELETE] [--] <plugin>`
+
+Deletes files and directories from the plugin, so they are not in a release of it. By default these are: .git, .github, .gitlab-ci.yml, .gitignore, .gitattributes, .travis.yml. Give --delete to say what to delete instead, which replaces the default. Paths are relative to the plugin, and may use the wildcards * and ?. Nothing outside of the plugin is ever deleted, and a path that does not exist is skipped. The plugin directory is modified in place, so run it on a copy of the plugin when building a release.
+
+### Arguments
+
+#### `plugin`
+
+Path to the plugin
+
+* Is required: yes
+* Is array: no
+* Default: `NULL`
+
+### Options
+
+#### `--delete|-d`
+
+A path in the plugin to delete, instead of the default paths. Can be given many times.
+
+* Accept value: yes
+* Is value required: yes
+* Is multiple: yes
+* Is negatable: no
+* Default: `array ()`
 
 #### `--help|-h`
 

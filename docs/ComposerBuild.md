@@ -8,7 +8,7 @@ Some plugins are defined by their `composer.json` alone, with no `version.php` i
 1. **The Composer release**: the plugin source with a generated `version.php`, and a `composer.json` that declares the plugin as the virtual package `moodle-plugin/COMPONENT`.
 2. **The ZIP release**: the Composer release, plus the production dependencies in `vendor/`, a `composer.lock` and a generated `thirdpartylibs.xml`. This is what the `--vendor` option adds.
 
-The command modifies the plugin directory in place. Run it on a copy of the plugin, e.g. one prepared for the release, not on your working copy.
+The command modifies the plugin directory in place. Run it on a copy of the plugin, e.g. one prepared for the release, not on your working copy. To leave out development files such as `.github`, use the [clean](Clean.md) command first.
 
 ## The composer.json
 
@@ -18,7 +18,7 @@ The commands read these properties:
 | --- | --- |
 | `type` | Must be `moodle-TYPE` (e.g. `moodle-mod`). Gives the plugin type. |
 | `extra.installer-name` | The plugin name. Together with the type it gives the component (e.g. `mod_cms`). |
-| `version` | The plugin version, in the form `YYYYMMDD.XX[.YY]`. Written to `version.php` as `YYYYMMDDXX[.YY]`, e.g. `20261223.0` is `2026122300`. |
+| `version` | The plugin version, in the form `YYYYMMDD.XX[.YY]`. Written to `version.php` as `YYYYMMDDXX[.YY]`, with XX and YY always 2 digits, as Moodle compares the version as a number: `20261223.0` is `2026122300` and `20261223.9.2` is `2026122309.02`. Composer does not allow leading zeros, so XX and YY are written without them. |
 | `authors` | The `@author` lines of `version.php`. Each needs a `name` and an `email`. |
 | `extra.copyright` | The `@copyright` line of `version.php`. |
 | `extra.maturity` | `alpha`, `beta`, `rc` or `stable`. |

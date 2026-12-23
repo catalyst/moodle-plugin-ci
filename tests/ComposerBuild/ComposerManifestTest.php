@@ -61,6 +61,9 @@ class ComposerManifestTest extends \PHPUnit\Framework\TestCase
             'semantic version'          => ['1.2.3'],
             'date without increment'    => ['20261223'],
             'increment of three digits' => ['20261223.100'],
+            'leading zero in XX'        => ['20261223.09'],
+            'leading zero in YY'        => ['20261223.9.02'],
+            'four parts'                => ['20261223.9.2.1'],
         ];
     }
 

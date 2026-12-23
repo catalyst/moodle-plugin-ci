@@ -41,13 +41,25 @@ class VersionFileGeneratorTest extends \PHPUnit\Framework\TestCase
     public function testVersionAndMultipleAuthors(): void
     {
         $composer              = $this->fixture();
-        $composer['version']   = '20261223.9.02';
+        $composer['version']   = '20261223.9.2';
         $composer['authors'][] = ['name' => 'Another Author', 'email' => 'another@example.com'];
 
         $version = $this->generate($composer);
 
         $this->assertStringContainsString('$plugin->version = 2026122309.02;', $version);
         $this->assertStringContainsString(' * @author      Another Author<another@example.com>', $version);
+    }
+
+    // Moodle compares the version as a number, so the last part is always 2 digits: .2 is .02, which is below .10.
+    public function testLastPartOfTheVersionHasTwoDigits(): void
+    {
+        $composer = $this->fixture();
+        foreach (['20261223.0' => '2026122300', '20261223.12' => '2026122312', '20261223.9.0' => '2026122309.00', '20261223.9.10' => '2026122309.10'] as $input => $expected) {
+            $composer['version'] = $input;
+
+            $this->assertStringContainsString('$plugin->version = ' . $expected . ';', $this->generate($composer), $input);
+            $this->assertStringContainsString('$plugin->release = ' . $expected . ';', $this->generate($composer), $input);
+        }
     }
 
     public function testMoodleRange(): void
@@ -75,7 +87,7 @@ class VersionFileGeneratorTest extends \PHPUnit\Framework\TestCase
     public function testPluginRequirementsBecomeMinimumVersions(): void
     {
         $composer                                         = $this->fixture();
-        $composer['require']['moodle-plugin/mod_example'] = '^20261123.9.02';
+        $composer['require']['moodle-plugin/mod_example'] = '^20261123.9.2';
         $composer['require']['moodle-plugin/local_other'] = '*';
 
         $version = $this->generate($composer);

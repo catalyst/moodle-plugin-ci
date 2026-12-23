@@ -61,17 +61,21 @@ class ComposerManifest
     /**
      * Converts a Composer version (YYYYMMDD.XX[.YY]) to the form used by version.php (YYYYMMDDXX[.YY]).
      *
+     * Moodle compares the version as a number, so XX and YY are always 2 digits (20261223.9.2 is 2026122309.02), which
+     * Composer cannot write because it does not allow leading zeros. Leading zeros are rejected, so each Composer version
+     * is only one Moodle version.
+     *
      * @throws \InvalidArgumentException
      */
     public static function toMoodleVersion(string $version): string
     {
-        if (!preg_match('/^(\d{8})\.(\d{1,2})(?:\.(\d{1,2}))?$/D', $version, $parts)) {
-            throw new \InvalidArgumentException('Composer version must have the form YYYYMMDD.XX[.YY].');
+        if (!preg_match('/^(\d{8})\.(0|[1-9]\d?)(?:\.(0|[1-9]\d?))?$/D', $version, $parts)) {
+            throw new \InvalidArgumentException('Composer version must have the form YYYYMMDD.XX[.YY], without leading zeros in XX and YY.');
         }
 
         $result = $parts[1] . str_pad($parts[2], 2, '0', STR_PAD_LEFT);
 
-        return isset($parts[3]) ? $result . '.' . $parts[3] : $result;
+        return isset($parts[3]) ? $result . '.' . str_pad($parts[3], 2, '0', STR_PAD_LEFT) : $result;
     }
 
     /**
@@ -83,7 +87,7 @@ class ComposerManifest
     {
         $version = $this->data['version'] ?? null;
         if (!is_string($version)) {
-            throw new \InvalidArgumentException('Composer version must have the form YYYYMMDD.XX[.YY].');
+            throw new \InvalidArgumentException('Composer version must have the form YYYYMMDD.XX[.YY], without leading zeros in XX and YY.');
         }
         self::toMoodleVersion($version);
 

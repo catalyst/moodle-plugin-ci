@@ -170,7 +170,7 @@ class VersionFileGenerator
 
             if ('*' === trim($constraint)) {
                 $minimum = 'ANY_VERSION';
-            } elseif (preg_match('/^(?:\^|~|>=|<=|>|<|=)?\s*(\d{8}\.\d{1,2}(?:\.\d{1,2})?)$/D', trim($constraint), $match)) {
+            } elseif (preg_match('/^(?:\^|~|>=|<=|>|<|=)?\s*(\d{8}\.(?:0|[1-9]\d?)(?:\.(?:0|[1-9]\d?))?)$/D', trim($constraint), $match)) {
                 $minimum = ComposerManifest::toMoodleVersion($match[1]);
             } else {
                 throw new \InvalidArgumentException("Unsupported version constraint for $package: $constraint.");

@@ -10,6 +10,7 @@ The format of this change log follows the advice given at [Keep a CHANGELOG](htt
 
 ## [Unreleased]
 ### Added
+- New `clean` command that deletes development files, such as `.github`, from a plugin before it is released. It deletes a default list of paths, or the paths that are given with `--delete`.
 - New `composer-build` command that generates `version.php` from the `composer.json` of a plugin, and declares the plugin as the virtual package `moodle-plugin/COMPONENT`. With `--vendor` it also installs the production dependencies into `vendor/`, and generates a `composer.lock` and a `thirdpartylibs.xml` that lists them.
 
 ### Fixed
